@@ -153,3 +153,79 @@ the new field's read on `version >= ...` to stay backward-compatible.
   the live background code is `src/backgroundimage.{h,cpp}`.
 - Generated `moc_*`, `ui_*`, and object files live in the external build dir, never
   in the source tree.
+
+## Engine-facing defects to fix (owner worklist, 2026-11-17)
+
+Found by the engine's climate/collision review and the loader fixes. The engine's account of what this editor
+provides, and how each field is consumed, is `src/World/Metaroom/notes.md` in the superproject; read it before
+changing the format. Remove an item here when it is fixed.
+
+### Doors (`QuadTree::GetWriteDoors`, `src/quadtree.cpp`)
+
+1. **Door ends are float fractions, so the two sides of a wall only agree to about half a unit.** `door_list.end`
+   is `GetOverlap`'s float fraction of the edge. The engine loader has to accept a 0.5-unit mismatch between a
+   door and its partner (`kDoorSpanTolerance`, `metaroomblueprint.cpp`). Overlap endpoints are projections of
+   integer corners, so write them exactly: snap each end to the nearest integer unit along the edge (or to the
+   other side's value) before writing. Alternatively, bump `VERSION` and store an integer unit offset instead
+   of a fraction. Then both sides of a wall are bit-identical, and the engine's tolerance can go to 0.
+2. **Sliver segments from un-snapped gap fill.** The gap fill compares floats directly (`if(begin < info[i].begin)`
+   inserts a wall; `if(begin < 1.f)` appends one). A door ending at 0.99999994 therefore gets a ~0.00003-unit wall
+   after it. The desert has 149 edges ending in such a zero-length `(-1, -1, 1.0)` record. Room 18 edge 3 also has
+   an epsilon-length door to room 61 (span 0.99999994..1). Snap within an epsilon (or use item 1's integer ends),
+   and never emit a segment shorter than one unit.
+3. **Overlapping rooms are allowed, and each side of a wall resolves the overlap differently.** In the desert, room
+   329's corner is at (-1866, 602) and room 367's is at (-1866, 601), so the two rooms overlap by one unit. As a
+   result, room 368's door list on its shared wall with 367 gives the first unit to 329, while 367's says the whole
+   wall opens to 368. That is the only asymmetric door in any shipped map. Fix the data: move 329's corner to
+   y = 601. Then make the editor refuse (or snap) overlapping rooms. `TestDoorSymmetry` (Debug menu) should flag
+   this case.
+4. **Once 1-3 are fixed, the engine makes door asymmetry a load error.** Today it is a WARNING
+   (`MetaroomBlueprint::AsymmetricDoors`, on branch `bug-door-face-bounds`).
+
+### Sun exposure (owner: "the shade model isn't going to work, the editor needs fixed")
+
+5. **Per-room directional/ambient shade can't tell the climate which walls the sun reaches.** The engine
+   climate currently ignores shade (hard-coded 1) and guesses edge facing (`InferEdgeFacing`: an up-facing
+   exterior edge is "Sky"). That guess is wrong for this format: sky is the type-1/2 rooms at the top, and an edge
+   with no neighbour borders ground or the void. What the editor should author instead, for example per-edge
+   exposure or the per-edge `faces` attribute the climate stage-2 spec once specified (phase 5, never built), is
+   an owner design decision still to make. Whatever is chosen must be authored per edge, or derivable per edge.
+   Until then, buried walls are lit and radiate to the sky, and the desert soak drifts.
+
+### Room data
+
+6. **Room-type names: three lists disagree.** `walltype_db.cpp`'s default list (7 Gravel, 8 Glass, 4 Steel), the
+   comments in `game/Lifaundi/Config/Room Thermals.yaml` (4 Metal, 7 Glass, 8 Gravel), and
+   `game/Lifaundi/room_types.json` (1 = "Wooden Walkway"; File->Load Walls). The engine treats 0-2 as open air
+   (0 Atmosphere, 1 Upper Atmosphere, 2 Space) and 3-15 as wall materials. Room Thermals.yaml is SI (owner
+   ruling, 2026-11-16), with rows `[type, density, cp, k, albedo, emissivity, h, depth]`. Pick one canonical list
+   (owner decision) and have the editor read its names from that one source.
+7. **Room order.** `AutoReseat` (sort by centre y, then by x in 128-unit bands) runs only when asked, and saving
+   renumbers every room after a deleted one. Engine consumers keep the file order for cache locality and must not
+   depend on it for correctness. Desert and forest are sorted; the mansion files are not. Owner decision: run
+   AutoReseat on every save, or leave it advisory?
+8. **Room colouring.** It is recomputed on every save (`color_rooms.cpp`, a distance-2 backtracking colouring with
+   classes 0 / 1-3 / >=4, 9-13 colours in shipped maps). Its ids change on every re-save, and the engine uses it
+   only for a debug overlay. It is not a 4-colouring. The file's count byte is the maximum id, and the engine's
+   `noColors()` reads it as N+1. Owner decision: keep it and name a consumer, or remove it from the writer, the
+   format (bump `VERSION`) and the engine loader. The colouring runs on a raw `std::thread`
+   (`metaroom.cpp:273`). The superproject forbids `std::thread`; whether that rule covers Tooling is the owner's
+   call.
+9. **Music.** -1 (0xFF) means no track, and index 0 is a real track (the engine's `track()` was fixed to match).
+   `Write` copies `_music` and only then remaps through `GetTrackList`. The result is correct only because
+   `MainWindow::fileSave` calls `GetTrackList` first. Remap before the copy.
+10. **Audio, depth, draw distance.** All three are written but have no engine consumer (`m_drawDistance` is never
+    filled, and `m_depth` has no getter). Owner decision: consume them or drop the controls.
+11. **`_color`** is allocated in `MetaroomMemory` and never saved. Drop it or document it as editor-only.
+12. **Winding.** `ArrangeCounterClockwise` produces clockwise corners in the file's +y-up frame (942/942 desert
+    rooms). The engine relies on this: `lf_Metaroom::normal() = ortho(ray)` points into the room, and the
+    climate now negates it. Rename the function to match what it does, or flip it together with every engine
+    consumer. Do not change one side alone.
+13. **Gravity** is stored as (0, +9.81) and the engine negates y at load. That is correct, but it reads as "up" to
+    anyone using the editor's y-up vertex frame. Say so wherever gravity is edited.
+
+### Round-trip test gaps
+
+14. `tests/metaroom_file_gtest.cpp` checks rooms and permeabilities only. Add colours (if kept), music, shade,
+    depth, door ends, and door symmetry (no asymmetric pair, no segment shorter than one unit) to the
+    round-trip snapshot.
