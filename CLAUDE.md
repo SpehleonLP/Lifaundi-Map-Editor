@@ -207,15 +207,16 @@ changing the format. Remove an item here when it is fixed.
 8. **Room colouring.** It is recomputed on every save (`color_rooms.cpp`, a distance-2 backtracking colouring with
    classes 0 / 1-3 / >=4, 9-13 colours in shipped maps). Its ids change on every re-save, and the engine uses it
    only for a debug overlay. It is not a 4-colouring. The file's count byte is the maximum id, and the engine's
-   `noColors()` reads it as N+1. Owner decision: keep it and name a consumer, or remove it from the writer, the
+   `MetaroomBlueprint::NoColorsUsed()` reads it as N+1. Owner decision: keep it and name a consumer, or remove it from the writer, the
    format (bump `VERSION`) and the engine loader. The colouring runs on a raw `std::thread`
    (`metaroom.cpp:273`). The superproject forbids `std::thread`; whether that rule covers Tooling is the owner's
    call.
 9. **Music.** -1 (0xFF) means no track, and index 0 is a real track (the engine's `track()` was fixed to match).
    `Write` copies `_music` and only then remaps through `GetTrackList`. The result is correct only because
    `MainWindow::fileSave` calls `GetTrackList` first. Remap before the copy.
-10. **Audio, depth, draw distance.** All three are written but have no engine consumer (`m_drawDistance` is never
-    filled, and `m_depth` has no getter). Owner decision: consume them or drop the controls.
+10. **Audio, depth.** Both are written, and the engine loads them (`m_audio`, `m_depth` in `metaroomblueprint.cpp`),
+    but nothing consumes them: `audioProperties()` has no caller and `m_depth` has no getter. The engine keeps no
+    separate draw-distance field. Owner decision: consume them or drop the controls.
 11. **`_color`** is allocated in `MetaroomMemory` and never saved. Drop it or document it as editor-only.
 12. **Winding.** `ArrangeCounterClockwise` produces clockwise corners in the file's +y-up frame (942/942 desert
     rooms). The engine relies on this: `lf_Metaroom::normal() = ortho(ray)` points into the room, and the
