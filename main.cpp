@@ -3,6 +3,7 @@
 #include <iostream>
 #include <fstream>
 #include <loguru.hpp>
+#include "Threads/log_files.h"
 #include <QMessageBox>
 
 #include <cstdio>
@@ -68,11 +69,14 @@ int main(int argc, char *argv[])
 	QApplication a(argc, argv);
 	MainWindow w;
 
-	// Put every log message in "everything.log":
-	loguru::add_file("Log/status.log", loguru::Truncate, loguru::Verbosity_MAX);
-
-	// Only log INFO, WARNING, ERROR and FATAL to "latest_readable.log":
-	loguru::add_file("Log/error.log", loguru::Truncate, loguru::Verbosity_INFO);
+	// Every message goes to status.log, INFO and worse to error.log. The writer is
+	// installed before the WARNING callback so an ERROR's own line is queued before
+	// LogHandler drains the queue.
+	LogFiles::sink const sinks[] = {
+		{"Log/status.log", loguru::Verbosity_MAX},
+		{"Log/error.log", loguru::Verbosity_INFO},
+	};
+	LogFiles::Install("log-files", sinks);
 
 	// Only show most relevant things on stderr:
 	loguru::g_stderr_verbosity = 0;
@@ -89,6 +93,10 @@ void LogHandler(void* w, const loguru::Message& message)
 {
 	if(message.verbosity <= loguru::Verbosity_ERROR)
 	{
+		// The run is ending, and the dialog below blocks: what was logged must be on
+		// disk first. A crash reaches here as the FATAL loguru's signal handler logs.
+		LogFiles::Drain();
+
 		QMessageBox::critical((MainWindow*)w, QMainWindow::tr("Error"),
 									  message.message);
 	}

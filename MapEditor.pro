@@ -44,6 +44,9 @@ DEFINES += GLM_EXT_INCLUDED GLM_FORCE_INLINE GLM_ENABLE_EXPERIMENTAL
 
 SOURCES += \
 	$$SPEHLEON_ROOT/lib/Support/compressedshadersource.cpp \
+	$$SPEHLEON_ROOT/lib/Threads/lf_thread.cpp \
+	$$SPEHLEON_ROOT/lib/Threads/log_files.cpp \
+	$$SPEHLEON_ROOT/lib/Threads/threaddata.cpp \
 	$$SPEHLEON_ROOT/lib/qt-gl/initialize_gl.cpp \
 	$$SPEHLEON_ROOT/lib/qt-gl/gl_viewwidget.cpp \
 	$$SPEHLEON_ROOT/lib/qt-gl/viewparentinterface.cpp \
