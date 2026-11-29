@@ -9,6 +9,7 @@
 #include <QOpenGLFunctions_4_5_Core>
 #include <QTemporaryDir>
 #include <gtest/gtest.h>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -177,6 +178,27 @@ protected:
 		for(size_t i = 0; i < original.rooms.size(); ++i)
 			EXPECT_TRUE(reloaded.rooms[i] == original.rooms[i]) << "room " << i;
 		EXPECT_EQ(reloaded.permeabilities, original.permeabilities);
+
+		// A saved file is v7 and ends with its tree's own bytes: the engine skips a colour block
+		// after the tree only before v7. The literal, not Metaroom::VERSION: this pins what the
+		// engine reads, not whatever the constant says.
+		auto const saved = ReadBytes(first);
+		int16_t version{};
+		ASSERT_GE(saved.size(), 6u);
+		memcpy(&version, saved.data() + 4, sizeof(version));
+		EXPECT_EQ(version, 7);
+
+		auto const treePath = tmp.filePath("tree.bin");
+		{
+			std::ofstream tree(treePath.toStdString(), std::ios::binary);
+			w.document->m_metaroom._tree.WriteTree(tree);
+		}
+		auto const tree = ReadBytes(treePath);
+		ASSERT_LE(tree.size(), saved.size());
+		EXPECT_TRUE(saved.compare(saved.size() - tree.size(), tree.size(), tree) == 0)
+			<< "the saved file does not end with its tree: " << saved.size() << " bytes, tree of "
+			<< tree.size() << " found at " << saved.rfind(tree) << ", "
+			<< reloaded.rooms.size() << " rooms";
 
 		ASSERT_TRUE(w.document->SaveFile(QFileInfo(second)));
 		EXPECT_TRUE(ReadBytes(first) == ReadBytes(second))

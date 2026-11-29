@@ -84,7 +84,6 @@ public:
 
 	void GetWriteDoors(std::vector<Door> & doors, std::vector<DoorList> & indices, bool make_halls = false, int typeId = -1);
 	void GetHallDoors(std::vector<int> & doors, std::vector<std::pair<int, int>> & indices);
-	std::vector<uint8_t> GetEdgeFlags();
 
 	int GetFace(glm::ivec2 position);
 

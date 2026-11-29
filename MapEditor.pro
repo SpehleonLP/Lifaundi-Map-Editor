@@ -51,7 +51,6 @@ SOURCES += \
 	$$SPEHLEON_ROOT/lib/qt-gl/gl_viewwidget.cpp \
 	$$SPEHLEON_ROOT/lib/qt-gl/viewparentinterface.cpp \
 	$$THIRDPARTY_ROOT/loguru/loguru.cpp \
-	colorprogressindicator.cpp \
 	exportoptions.cpp \
         main.cpp \
         mainwindow.cpp \
@@ -60,7 +59,6 @@ SOURCES += \
     src/Shaders/mouseshader.cpp \
 	src/Shaders/shaders.cpp \
 	src/Shaders/simpleshaderbase.cpp \
-	src/color_rooms.cpp \
     src/document.cpp \
     src/commandlist.cpp \
 	src/edgerange.cpp \
@@ -104,7 +102,6 @@ HEADERS += \
 	$$SPEHLEON_ROOT/lib/Support/compressedshadersource.h \
 	$$SPEHLEON_ROOT/lib/qt-gl/initialize_gl.h \
 	$$SPEHLEON_ROOT/lib/qt-gl/viewparentinterface.h \
-	colorprogressindicator.h \
 	exportoptions.h \
         mainwindow.h \
 	nlohmann/json_detail.hpp \
@@ -113,7 +110,6 @@ HEADERS += \
     src/Shaders/mouseshader.h \
 	src/Shaders/shaders.h \
 	src/Shaders/simpleshaderbase.h \
-	src/color_rooms.h \
     src/document.h \
     src/commandlist.h \
 	src/edgerange.h \
@@ -152,7 +148,6 @@ HEADERS += \
 	src/widget_rangeslider.h
 
 FORMS += \
-        colorprogressindicator.ui \
         exportoptions.ui \
         mainwindow.ui
 

@@ -134,8 +134,10 @@ argument (`Document::RenderBackground`, `ControllerFSM::Render`, `Metaroom::gl`)
 ### File format
 
 `Metaroom::Read`/`Write` (`src/metaroom.cpp`) is a hand-rolled binary format with a
-4-byte magic, a `uint16` version (`VERSION = 6`; older versions gated by the
-`VERSION_ADDED_*` enum in `metaroom.h`), face count, then the SoA arrays. When adding
+4-byte magic, a `uint16` version (`VERSION = 7`; older versions gated by the
+`VERSION_ADDED_*` enum in `metaroom.h`), face count, then the SoA arrays. The file
+ends with the MVSF tree. Files before v7 also carry a room colouring after the tree
+(a max id, then one id per room); nothing reads it, and the engine skips it. When adding
 a persisted room property, bump `VERSION`, add a `VERSION_ADDED_*` constant, and gate
 the new field's read on `version >= ...` to stay backward-compatible.
 
@@ -204,13 +206,6 @@ changing the format. Remove an item here when it is fixed.
    renumbers every room after a deleted one. Engine consumers keep the file order for cache locality and must not
    depend on it for correctness. Desert and forest are sorted; the mansion files are not. Owner decision: run
    AutoReseat on every save, or leave it advisory?
-8. **Room colouring.** It is recomputed on every save (`color_rooms.cpp`, a distance-2 backtracking colouring with
-   classes 0 / 1-3 / >=4, 9-13 colours in shipped maps). Its ids change on every re-save, and the engine uses it
-   only for a debug overlay. It is not a 4-colouring. The file's count byte is the maximum id, and the engine's
-   `MetaroomBlueprint::NoColorsUsed()` reads it as N+1. Owner decision: keep it and name a consumer, or remove it from the writer, the
-   format (bump `VERSION`) and the engine loader. The colouring runs on a raw `std::thread`
-   (`metaroom.cpp:273`). The superproject forbids `std::thread`; whether that rule covers Tooling is the owner's
-   call.
 9. **Music.** -1 (0xFF) means no track, and index 0 is a real track (the engine's `track()` was fixed to match).
    `Write` copies `_music` and only then remaps through `GetTrackList`. The result is correct only because
    `MainWindow::fileSave` calls `GetTrackList` first. Remap before the copy.
@@ -227,6 +222,6 @@ changing the format. Remove an item here when it is fixed.
 
 ### Round-trip test gaps
 
-14. `tests/metaroom_file_gtest.cpp` checks rooms and permeabilities only. Add colours (if kept), music, shade,
+14. `tests/metaroom_file_gtest.cpp` checks rooms, permeabilities, the version and that the file ends at its tree. Add music, shade,
     depth, door ends, and door symmetry (no asymmetric pair, no segment shorter than one unit) to the
     round-trip snapshot.

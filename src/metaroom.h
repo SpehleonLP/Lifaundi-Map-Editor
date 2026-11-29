@@ -46,7 +46,8 @@ typedef std::vector<SliceRoom> SliceArray;
 		VERSION_ADDED_MVSF=4,
 		VERSION_ADDED_SHADE=5,
 		VERSION_ADDED_DEPTH=6,
-		VERSION = 6
+		VERSION_DROPPED_COLOURING=7,
+		VERSION = 7
 	};
 
 	static int NextInEdge(int id) { return (id & 0xFFFFFFFC) + ((id+1) & 0x03); }

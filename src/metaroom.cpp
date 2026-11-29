@@ -1,23 +1,16 @@
 #include "metaroom.h"
-#include "colorprogressindicator.h"
 #include "lf_math.h"
-#include "qapplication.h"
 #include "quadtree.h"
 #include "document.h"
 #include "glviewwidget.h"
 #include "roomrange.h"
 #include "edgerange.h"
-#include "color_rooms.h"
 #include "clipboard.h"
 #include <glm/glm.hpp>
 #include <iostream>
 #include <fstream>
 #include <cstring>
 #include <loguru.hpp>
-#include <thread>
-#include <chrono>
-
-using namespace std::literals::chrono_literals;
 
 template<typename T>
 void * memcpy_s(T * dst, T const* src, size_t items = 1)
@@ -268,39 +261,6 @@ uint32_t Metaroom::Write(MainWindow * window, std::ofstream & fp)
 	fp.write((char*)&door_list[0], sizeof(QuadTree::Door) * door_list.size());
 
 	mta._tree.WriteTree(fp);
-
-	std::shared_ptr<ColorProgress> progress = std::make_shared<ColorProgress>();
-	std::thread coloring_thread([&door_list, &door_indices, &mta, &progress]()
-	{
-		ColorRooms color(door_list, door_indices, mta._tree.GetEdgeFlags());
-		color.DoColoring(progress);
-	});
-
-	std::this_thread::sleep_for(50ms);
-	// No visible editor (a headless test save): don't pop up a lone indicator.
-	if(progress->_complete == false && window->isVisible())
-	{
-		std::unique_ptr<ColorProgressIndicator> indicator(new ColorProgressIndicator(window, progress));
-		indicator->show();
-
-		while(progress->_complete == false)
-		{
-			std::this_thread::sleep_for(20ms);
-			indicator->Update();
-
-			QCoreApplication::processEvents();
-		}
-
-		indicator->close();
-	}
-
-	coloring_thread.join();
-
-	auto coloring = std::move(progress->coloring);
-	int8_t noColors = progress->noColors;
-
-	fp.write((char*)&noColors, sizeof(noColors));
-	fp.write((char*)&coloring[0], sizeof(coloring[0]) * coloring.size());
 
 	return offset;
 }
