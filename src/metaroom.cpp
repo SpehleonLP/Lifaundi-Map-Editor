@@ -1,5 +1,6 @@
 #include "metaroom.h"
 #include "lf_math.h"
+#include "src/World/Metaroom/room_area.h"
 #include "quadtree.h"
 #include "document.h"
 #include "glviewwidget.h"
@@ -1012,18 +1013,12 @@ void Metaroom::PruneDegenerate()
 
 	for(auto i : range())
 	{
-		int sum = 0;
-
-		for(int j = 0; j < 4; ++j)
+		// The loader refuses a room without usable area, so a saved one must not be such a room.
+		glm::ivec2 const corners[4] = { GetVertex(i*4), GetVertex(i*4 + 1), GetVertex(i*4 + 2), GetVertex(i*4 + 3) };
+		if(!metaroom::EnclosesUsableArea(corners))
 		{
-			for(int k = j+1; k < 4; ++k)
-			{
-				sum += (GetVertex(i*4 + j) == GetVertex(i*4 + k));
-			}
-		}
-
-		if(sum > 1)
 			degenerate_faces.push_back(i);
+		}
 	}
 
 	RemoveFaces(degenerate_faces);
