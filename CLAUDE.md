@@ -53,7 +53,7 @@ and crashes on a metaroom that has never moved (`_prev` is unallocated).
 real `MainWindow` (the track list lives in its music combo), never shown and never
 destroyed — its GL child widgets' destructors assume they were initialized. The
 background upload uses a hidden `QOffscreenSurface` context instead. `*.lf_bck` is
-git-ignored (158 MB; copy it from `Lifaundi/Development/DesertOasis/Metaroom`), and
+git-ignored (158 MB; copy it from `Lifaundi/Development/DesertOasis/DesertOasis`), and
 those tests `SKIP` when it is missing or there is no display (Qt's offscreen platform
 has no GL here).
 

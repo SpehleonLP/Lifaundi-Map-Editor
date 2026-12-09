@@ -223,7 +223,7 @@ TEST_P(MetaroomFileTest, RoundTripsWithBackground)
 	if(!QFileInfo::exists(background))
 		GTEST_SKIP() << "SKIPPED: " << background.toStdString()
 					 << " is missing (git-ignored; copy it from"
-						" Lifaundi/Development/DesertOasis/Metaroom)";
+						" Lifaundi/Development/DesertOasis/DesertOasis)";
 
 	NewDocument();
 	auto without = Load(nullptr, Map());
